@@ -57,6 +57,14 @@
             <artifactId>lwjgl-opengl</artifactId>
             <version>${lwjgl.version}</version>
         </dependency>
+		<dependency>
+		    <groupId>org.lwjgl</groupId>
+		    <artifactId>lwjgl-opengl</artifactId>
+		    <version>${lwjgl.version}</version>
+		    <classifier>${lwjgl.natives}</classifier>
+		    <scope>runtime</scope>
+		</dependency>
+
 
         <!-- OpenAL playback and STB Vorbis decoding for the planned audio migration -->
         <dependency>
@@ -163,6 +171,14 @@
                                     <type>jar</type>
                                     <outputDirectory>${project.build.directory}/natives</outputDirectory>
                                 </artifactItem>
+								<artifactItem>
+								    <groupId>org.lwjgl</groupId>
+								    <artifactId>lwjgl-opengl</artifactId>
+								    <version>${lwjgl.version}</version>
+								    <classifier>${lwjgl.natives}</classifier>
+								    <type>jar</type>
+								    <outputDirectory>${project.build.directory}/natives</outputDirectory>
+								</artifactItem>
                             </artifactItems>
                         </configuration>
                     </execution>

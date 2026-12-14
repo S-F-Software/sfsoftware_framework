@@ -1,6 +1,28 @@
 package com.sevensoupcans.sfsoftware.util.graphics;
 
-import static org.lwjgl.glfw.GLFW.*;
+import static org.lwjgl.glfw.GLFW.GLFW_CONTEXT_VERSION_MAJOR;
+import static org.lwjgl.glfw.GLFW.GLFW_CONTEXT_VERSION_MINOR;
+import static org.lwjgl.glfw.GLFW.GLFW_DONT_CARE;
+import static org.lwjgl.glfw.GLFW.GLFW_FALSE;
+import static org.lwjgl.glfw.GLFW.GLFW_RESIZABLE;
+import static org.lwjgl.glfw.GLFW.GLFW_VISIBLE;
+import static org.lwjgl.glfw.GLFW.glfwCreateWindow;
+import static org.lwjgl.glfw.GLFW.glfwDefaultWindowHints;
+import static org.lwjgl.glfw.GLFW.glfwDestroyWindow;
+import static org.lwjgl.glfw.GLFW.glfwGetPrimaryMonitor;
+import static org.lwjgl.glfw.GLFW.glfwGetVideoMode;
+import static org.lwjgl.glfw.GLFW.glfwGetWindowMonitor;
+import static org.lwjgl.glfw.GLFW.glfwGetWindowSize;
+import static org.lwjgl.glfw.GLFW.glfwInit;
+import static org.lwjgl.glfw.GLFW.glfwMakeContextCurrent;
+import static org.lwjgl.glfw.GLFW.glfwPollEvents;
+import static org.lwjgl.glfw.GLFW.glfwSetWindowMonitor;
+import static org.lwjgl.glfw.GLFW.glfwShowWindow;
+import static org.lwjgl.glfw.GLFW.glfwSwapBuffers;
+import static org.lwjgl.glfw.GLFW.glfwSwapInterval;
+import static org.lwjgl.glfw.GLFW.glfwTerminate;
+import static org.lwjgl.glfw.GLFW.glfwWindowHint;
+import static org.lwjgl.glfw.GLFW.glfwWindowShouldClose;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -40,14 +62,108 @@ public abstract class Graphics
     private static FrameBuffer currentDisplayBuffer;
     private static ByteBuffer[] pendingIcons;
 
+    public static void clear()
+    {
+        GL11.glClearColor(0f, 0f, 0f, 1f);
+        GL11.glClear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
+    }
+
+    public static void destroy()
+    {
+        if (window != 0L)
+        {
+            glfwDestroyWindow(window);
+            window = 0L;
+        }
+        glfwTerminate();
+    }
+
+    public static void drawDisplayBuffer(FrameBuffer fb, int x, int y, int width, int height)
+    {
+        drawDisplayBuffer(fb, x, y, width, height, 0, 0, fb.getWidth(), fb.getHeight());
+    }
+
+    public static void drawDisplayBuffer(FrameBuffer fb, int x, int y, int width, int height,
+            int srcX, int srcY, int srcWidth, int srcHeight)
+    {
+        drawDisplayBuffer(fb, x, y, width, height, srcX, srcY, srcWidth, srcHeight,
+                1f, 1f, 1f, 1f);
+    }
+
+    public static void drawDisplayBuffer(FrameBuffer fb, int x, int y, int width, int height,
+            int srcX, int srcY, int srcWidth, int srcHeight,
+            float red, float green, float blue, float alpha)
+    {
+        setBuffer(null);
+        fb.draw(x, y, width, height, srcX, srcY, srcWidth, srcHeight,
+                red, green, blue, alpha);
+    }
+
+    public static void drawDisplayBuffer(int x, int y, int width, int height)
+    {
+        drawDisplayBuffer(primaryDisplayBuffer, x, y, width, height);
+    }
+
+    public static void drawEllipse(float x, float y, float radiusX, float radiusY,
+            float r, float g, float b, float a)
+    {
+        drawEllipse(x, y, radiusX, radiusY, r, g, b, a, 100);
+    }
+
+    public static void drawEllipse(float x, float y, float radiusX, float radiusY,
+            float r, float g, float b, float a, int segments)
+    {
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glColor4f(r, g, b, a);
+        GL11.glBegin(GL11.GL_TRIANGLE_FAN);
+        GL11.glVertex2f(x, y);
+
+        for (int i = 0; i <= segments; i++)
+        {
+            double angle = i * 2.0 * Math.PI / segments;
+            GL11.glVertex2f(x + (float) Math.cos(angle) * radiusX,
+                    y + (float) Math.sin(angle) * radiusY);
+        }
+
+        GL11.glEnd();
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+    }
+
+    public static void drawRect(float x, float y, float width, float height,
+            float r, float g, float b, float a, int thickness)
+    {
+        Quad.draw(x, y, thickness, height, r, g, b, a);
+        Quad.draw(x + width - thickness, y, thickness, height, r, g, b, a);
+        Quad.draw(x + thickness, y, width - thickness, thickness, r, g, b, a);
+        Quad.draw(x + thickness, y + height - thickness,
+                width - thickness, thickness, r, g, b, a);
+    }
+
+    public static void drawRect(float x, float y, float width, float height,
+            RGBA rgba, int thickness)
+    {
+        drawRect(x, y, width, height, rgba.getRed(), rgba.getGreen(), rgba.getBlue(),
+                rgba.getAlpha(), thickness);
+    }
+
     public static FrameBuffer getCurrentDisplayBuffer()
     {
         return currentDisplayBuffer;
     }
 
-    public static long getWindow()
+    public static int getDisplayHeight()
     {
-        return window;
+        return displayHeight;
+    }
+
+    public static int getDisplayWidth()
+    {
+        return displayWidth;
+    }
+
+    public static FrameBuffer getPrimaryDisplayBuffer()
+    {
+        return primaryDisplayBuffer;
     }
 
     public static int getScreenHeight()
@@ -80,93 +196,9 @@ public abstract class Graphics
         }
     }
 
-    public static void clear()
+    public static long getWindow()
     {
-        GL11.glClearColor(0f, 0f, 0f, 1f);
-        GL11.glClear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
-    }
-
-    public static void destroy()
-    {
-        if (window != 0L)
-        {
-            glfwDestroyWindow(window);
-            window = 0L;
-        }
-        glfwTerminate();
-    }
-
-    public static void drawDisplayBuffer(int x, int y, int width, int height)
-    {
-        drawDisplayBuffer(primaryDisplayBuffer, x, y, width, height);
-    }
-
-    public static void drawDisplayBuffer(FrameBuffer fb, int x, int y, int width, int height)
-    {
-        drawDisplayBuffer(fb, x, y, width, height, 0, 0, fb.getWidth(), fb.getHeight());
-    }
-
-    public static void drawDisplayBuffer(FrameBuffer fb, int x, int y, int width, int height,
-            int srcX, int srcY, int srcWidth, int srcHeight)
-    {
-        drawDisplayBuffer(fb, x, y, width, height, srcX, srcY, srcWidth, srcHeight,
-                1f, 1f, 1f, 1f);
-    }
-
-    public static void drawDisplayBuffer(FrameBuffer fb, int x, int y, int width, int height,
-            int srcX, int srcY, int srcWidth, int srcHeight,
-            float red, float green, float blue, float alpha)
-    {
-        setBuffer(null);
-        fb.draw(x, y, width, height, srcX, srcY, srcWidth, srcHeight,
-                red, green, blue, alpha);
-    }
-
-    public static void drawEllipse(float x, float y, float radiusX, float radiusY,
-            float r, float g, float b, float a)
-    {
-        drawEllipse(x, y, radiusX, radiusY, r, g, b, a, 100);
-    }
-
-    public static void drawEllipse(float x, float y, float radiusX, float radiusY,
-            float r, float g, float b, float a, int segments)
-    {
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glColor4f(r, g, b, a);
-        GL11.glBegin(GL11.GL_TRIANGLE_FAN);
-        GL11.glVertex2f(x, y);
-
-        for (int i = 0; i <= segments; i++)
-        {
-            double angle = i * 2.0 * Math.PI / segments;
-            GL11.glVertex2f(x + (float) Math.cos(angle) * radiusX,
-                    y + (float) Math.sin(angle) * radiusY);
-        }
-
-        GL11.glEnd();
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-    }
-
-    public static void drawRect(float x, float y, float width, float height,
-            RGBA rgba, int thickness)
-    {
-        drawRect(x, y, width, height, rgba.getRed(), rgba.getGreen(), rgba.getBlue(),
-                rgba.getAlpha(), thickness);
-    }
-
-    public static void drawRect(float x, float y, float width, float height,
-            float r, float g, float b, float a, int thickness)
-    {
-        Quad.draw(x, y, thickness, height, r, g, b, a);
-        Quad.draw(x + width - thickness, y, thickness, height, r, g, b, a);
-        Quad.draw(x + thickness, y, width - thickness, thickness, r, g, b, a);
-        Quad.draw(x + thickness, y + height - thickness,
-                width - thickness, thickness, r, g, b, a);
-    }
-
-    public static boolean isCloseRequested()
-    {
-        return window == 0L || glfwWindowShouldClose(window);
+        return window;
     }
 
     // Initializes GLFW, creates the OpenGL window and prepares the context.
@@ -197,7 +229,8 @@ public abstract class Graphics
 
         if (pendingIcons != null)
         {
-            glfwSetWindowIcon(window, pendingIcons);
+        	// TODO Need to fix this.
+        	// nglfwSetWindowIcon(window, pendingIcons);
         }
 
         GL11.glEnable(GL11.GL_TEXTURE_2D);
@@ -223,47 +256,47 @@ public abstract class Graphics
         primaryDisplayBuffer = new FrameBuffer(width, height);
     }
 
-    // Switches between windowed mode and the selected monitor's fullscreen mode.
-    public static void setDisplayMode(int width, int height, boolean fullscreen)
+    public static boolean isCloseRequested()
     {
-        if (window == 0L)
-        {
-            throw new IllegalStateException("The GLFW window has not been initialized");
-        }
+        return window == 0L || glfwWindowShouldClose(window);
+    }
 
-        long currentMonitor = glfwGetWindowMonitor(window);
-        if (!fullscreen && currentMonitor == 0L
-                && getScreenWidth() == width && getScreenHeight() == height)
-        {
-            return;
-        }
+    public static boolean isFullScreen()
+    {
+        return window != 0L && glfwGetWindowMonitor(window) != 0L;
+    }
 
-        if (fullscreen)
+    // Decode an icon as tightly packed RGBA pixels for GLFW.
+    private static ByteBuffer loadIcon(String path) throws IOException
+    {
+        try (InputStream inputStream = ResourceUtils.getResourceAsStream(path,
+                Graphics.class))
         {
-            long monitor = glfwGetPrimaryMonitor();
-            if (monitor == 0L)
+            BufferedImage image = ImageIO.read(inputStream);
+            if (image == null)
             {
-                throw new IllegalStateException("No primary monitor is available");
+                throw new IOException("Unsupported or invalid image: " + path);
             }
 
-            org.lwjgl.glfw.GLFWVidMode mode = glfwGetVideoMode(monitor);
-            if (mode == null)
+            int width = image.getWidth();
+            int height = image.getHeight();
+            ByteBuffer pixels = BufferUtils.createByteBuffer(width * height * 4);
+
+            for (int y = 0; y < height; y++)
             {
-                throw new IllegalStateException("Unable to query primary monitor mode");
+                for (int x = 0; x < width; x++)
+                {
+                    int argb = image.getRGB(x, y);
+                    pixels.put((byte) ((argb >>> 16) & 0xFF));
+                    pixels.put((byte) ((argb >>> 8) & 0xFF));
+                    pixels.put((byte) (argb & 0xFF));
+                    pixels.put((byte) ((argb >>> 24) & 0xFF));
+                }
             }
 
-            glfwSetWindowMonitor(window, monitor, 0, 0, width, height,
-                    mode.refreshRate());
+            pixels.flip();
+            return pixels;
         }
-        else
-        {
-            glfwSetWindowMonitor(window, 0L, 100, 100, width, height,
-                    GLFW_DONT_CARE);
-        }
-
-        displayWidth = width;
-        displayHeight = height;
-        GL11.glViewport(0, 0, width, height);
     }
 
     public static Map<String, Texture> loadTextures(Class<?> invokingClass)
@@ -339,39 +372,6 @@ public abstract class Graphics
         return Texture.getLoadedTextures();
     }
 
-    // Decode an icon as tightly packed RGBA pixels for GLFW.
-    private static ByteBuffer loadIcon(String path) throws IOException
-    {
-        try (InputStream inputStream = ResourceUtils.getResourceAsStream(path,
-                Graphics.class))
-        {
-            BufferedImage image = ImageIO.read(inputStream);
-            if (image == null)
-            {
-                throw new IOException("Unsupported or invalid image: " + path);
-            }
-
-            int width = image.getWidth();
-            int height = image.getHeight();
-            ByteBuffer pixels = BufferUtils.createByteBuffer(width * height * 4);
-
-            for (int y = 0; y < height; y++)
-            {
-                for (int x = 0; x < width; x++)
-                {
-                    int argb = image.getRGB(x, y);
-                    pixels.put((byte) ((argb >>> 16) & 0xFF));
-                    pixels.put((byte) ((argb >>> 8) & 0xFF));
-                    pixels.put((byte) (argb & 0xFF));
-                    pixels.put((byte) ((argb >>> 24) & 0xFF));
-                }
-            }
-
-            pixels.flip();
-            return pixels;
-        }
-    }
-
     public static void setAppIcon(String icon16, String icon32)
     {
         try
@@ -379,7 +379,8 @@ public abstract class Graphics
             pendingIcons = new ByteBuffer[] { loadIcon(icon16), loadIcon(icon32) };
             if (window != 0L)
             {
-                glfwSetWindowIcon(window, pendingIcons);
+            	// TODO Need to fix this.
+                // glfwSetWindowIcon(window, pendingIcons);
             }
         }
         catch (IOException e)
@@ -388,17 +389,9 @@ public abstract class Graphics
         }
     }
 
-    private static void setBuffer(int bufferId, int bufferWidth, int bufferHeight,
-            boolean clearBuffer)
+    public static void setBuffer(FrameBuffer fbo)
     {
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
-        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, bufferId);
-        GL11.glViewport(0, 0, bufferWidth, bufferHeight);
-
-        if (clearBuffer)
-        {
-            clear();
-        }
+        setBuffer(fbo, false);
     }
 
     public static void setBuffer(FrameBuffer fbo, boolean clearBuffer)
@@ -415,9 +408,60 @@ public abstract class Graphics
         currentDisplayBuffer = fbo;
     }
 
-    public static void setBuffer(FrameBuffer fbo)
+    private static void setBuffer(int bufferId, int bufferWidth, int bufferHeight,
+            boolean clearBuffer)
     {
-        setBuffer(fbo, false);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, bufferId);
+        GL11.glViewport(0, 0, bufferWidth, bufferHeight);
+
+        if (clearBuffer)
+        {
+            clear();
+        }
+    }
+
+    // Switches between windowed mode and the selected monitor's fullscreen mode.
+    public static void setDisplayMode(int width, int height, boolean fullscreen)
+    {
+        if (window == 0L)
+        {
+            throw new IllegalStateException("The GLFW window has not been initialized");
+        }
+
+        long currentMonitor = glfwGetWindowMonitor(window);
+        if (!fullscreen && currentMonitor == 0L
+                && getScreenWidth() == width && getScreenHeight() == height)
+        {
+            return;
+        }
+
+        if (fullscreen)
+        {
+            long monitor = glfwGetPrimaryMonitor();
+            if (monitor == 0L)
+            {
+                throw new IllegalStateException("No primary monitor is available");
+            }
+
+            org.lwjgl.glfw.GLFWVidMode mode = glfwGetVideoMode(monitor);
+            if (mode == null)
+            {
+                throw new IllegalStateException("Unable to query primary monitor mode");
+            }
+
+            glfwSetWindowMonitor(window, monitor, 0, 0, width, height,
+                    mode.refreshRate());
+        }
+        else
+        {
+            glfwSetWindowMonitor(window, 0L, 100, 100, width, height,
+                    GLFW_DONT_CARE);
+        }
+
+        displayWidth = width;
+        displayHeight = height;
+        GL11.glViewport(0, 0, width, height);
     }
 
     public static void setMaskTextureList(String[] textureList)
@@ -427,18 +471,15 @@ public abstract class Graphics
 
     public static void setScaledDisplay(double xScaler, double yScaler)
     {
-        GL11.glOrtho(0, getDisplayWidth() / xScaler,
-                getDisplayHeight() / yScaler, 0, 1, -1);
+        GL11.glOrtho(0, getDisplayWidth() / xScaler, getDisplayHeight() / yScaler, 0, 1, -1);
     }
 
-    public static FrameBuffer getPrimaryDisplayBuffer()
+    public static void setVSync(boolean vsync)
     {
-        return primaryDisplayBuffer;
-    }
-
-    public static boolean isFullScreen()
-    {
-        return window != 0L && glfwGetWindowMonitor(window) != 0L;
+        if (window != 0L)
+        {
+            glfwSwapInterval(vsync ? 1 : 0);
+        }
     }
 
     public static void sync(int fps)
@@ -490,34 +531,6 @@ public abstract class Graphics
         if (sync)
         {
             sync(60);
-        }
-    }
-
-    private static int getDisplayHeight()
-    {
-        return displayHeight;
-    }
-
-    private static void setDisplayHeight(int value)
-    {
-        displayHeight = value;
-    }
-
-    private static int getDisplayWidth()
-    {
-        return displayWidth;
-    }
-
-    private static void setDisplayWidth(int value)
-    {
-        displayWidth = value;
-    }
-
-    public static void setVSync(boolean vsync)
-    {
-        if (window != 0L)
-        {
-            glfwSwapInterval(vsync ? 1 : 0);
         }
     }
 

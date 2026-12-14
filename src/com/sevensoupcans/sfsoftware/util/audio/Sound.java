@@ -11,7 +11,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 
-import org.lwjgl.openal.AL;
 import org.newdawn.slick.openal.Audio;
 import org.newdawn.slick.openal.AudioLoader;
 import org.newdawn.slick.openal.SoundStore;
@@ -24,6 +23,9 @@ public final class Sound
 {
     public static final String AUDIO_PATH = "res/audio";
 
+    // Temporarily in use until Slick2D is removed.
+    private static boolean initialized = false;
+    
     private static boolean verbose = false;
     private static float musicVolume = 1.0f;
     private static float soundEffectVolume = 1.0f;
@@ -33,7 +35,8 @@ public final class Sound
 
     public static void destroy()
     {
-        AL.destroy();
+    	// TODO Fix.
+        // AL.destroy();
     }
 
     public static float getMusicVolume()
@@ -63,8 +66,20 @@ public final class Sound
 
     public static void loadAudio(String audioResourcePath, Class<?> invokingClass)
     {
-        loadOggs(audioResourcePath, invokingClass);
-        loadWaves(audioResourcePath, invokingClass);
+    	// TODO Reinstate this logic following removal or Slick2D.
+    	/*try
+    	{
+    		// Attempt to load music and sound effects
+    		loadOggs(audioResourcePath, invokingClass);
+    		loadWaves(audioResourcePath, invokingClass);
+    		
+    		// Audio was loaded; consider us initialized.
+    		initialized = true;
+    	}
+    	catch(Exception e)
+    	{
+    		
+    	}*/
     }
 
     public static Map<String, Audio> loadOggs(String audioResourcePath,
@@ -207,18 +222,27 @@ public final class Sound
 
     public static void pollSoundStore(int i)
     {
-        SoundStore.get().poll(i);
+    	if(initialized)
+    	{
+    		SoundStore.get().poll(i);
+    	}
     }
 
     public static void setMusicPitch(float pitch)
     {
-        SoundStore.get().setMusicPitch(pitch);
+    	if(initialized)
+    	{
+    		SoundStore.get().setMusicPitch(pitch);
+    	}
     }
 
     public static void setMusicVolume(float volume)
     {
-        SoundStore.get().setMusicVolume(volume);
-        musicVolume = volume;
+    	if(initialized)
+    	{
+    		SoundStore.get().setMusicVolume(volume);
+    		musicVolume = volume;
+    	}
     }
 
     public static void setSoundEffectVolume(float volume)
