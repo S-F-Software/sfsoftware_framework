@@ -1,53 +1,119 @@
+
 package com.sevensoupcans.sfsoftware.util.audio;
 
-import org.newdawn.slick.openal.Audio;
+import org.lwjgl.openal.AL10;
 
-public class SoundEffect {
-
-	private final Audio audio;
-	private final String name;
-	
-	private float volume;
-	
-	public SoundEffect(final String soundName) {
-		this.name = soundName;
-		this.audio = Sound.getSoundEffect(soundName);
-		this.volume = Sound.getSoundEffectVolume();
+public class SoundEffect
+{
+	/*
+	 * Consider moving this.
+	 */
+	private static float clamp(float value)
+	{
+		return Math.max(0.0f, Math.min(1.0f, value));
 	}
 	
+	private final SoundBuffer associatedBuffer;
+	private final String name;
+	private float instanceVolume = 1.0f;
+	private int sourceId;
+
+	public SoundEffect(final SoundBuffer associatedBuffer, final String soundName)
+	{
+		this.associatedBuffer = associatedBuffer;
+		this.name = soundName;
+	}
+	
+	public SoundEffect(final String soundName)
+	{
+		this(Sound.getSoundEffect(soundName), soundName);
+	}
+
+	public void disposeSource()
+	{
+		if (sourceId != 0)
+		{
+			AL10.alSourceStop(sourceId);
+			AL10.alDeleteSources(sourceId);
+
+			sourceId = 0;
+		}
+
+		Sound.getActiveSounds().remove(this);
+	}
+
 	public String getName()
 	{
-		return this.name;
+		return name;
 	}
-	
-	public void loop()
+
+	public boolean isPlaying()
 	{
-		loop(1.0f);
+		return sourceId != 0 && AL10.alGetSourcei(sourceId,	AL10.AL_SOURCE_STATE) == AL10.AL_PLAYING;
 	}
-	
-	public void loop(final float pitch)
+
+	public void loop(float pitch)
 	{
-		play(pitch, volume, true);
+		play(pitch, true);
 	}
-	
+
 	public void play()
 	{
-		play(1.0f, volume, false);
+		play(1.0f, false);
 	}
 	
-	public void play(final float pitch, final float volume, final boolean loop)
+	public void play(float pitch)
 	{
-		this.audio.playAsSoundEffect(pitch, volume, loop);
+		play(pitch, false);
 	}
-	
-	public void setVolume(final float volume)
+
+	public void play(float pitch, boolean loop)
 	{
-		this.volume = (volume * Sound.getSoundEffectVolume());
+		playInternal(pitch, 1.0f, loop);
+	}
+
+	/*
+	 * Consider moving into Sound and keeping all OpenAL code in that manager class.
+	 */
+	public void playInternal(float pitch, float volume, boolean loop)
+	{
+		if (!Sound.isInitialized())
+			throw new IllegalStateException("OpenAL has not been initialized.");
+
+		stop();
+
+		sourceId = AL10.alGenSources();
+
+		if (sourceId == 0)
+			throw new IllegalStateException("OpenAL failed to generate an audio source.");
+
+		instanceVolume = clamp(volume);
+		
+		AL10.alSourcei(sourceId, AL10.AL_BUFFER, associatedBuffer.getId());
+		AL10.alSourcef(sourceId, AL10.AL_PITCH, pitch);
+		AL10.alSourcef(sourceId, AL10.AL_GAIN, clamp(instanceVolume * Sound.getSoundEffectVolume()));
+		AL10.alSourcei(sourceId, AL10.AL_LOOPING, loop ? AL10.AL_TRUE : AL10.AL_FALSE);
+		AL10.alSourcePlay(sourceId);
+
+		Sound.getActiveSounds().add(this);
+	}
+
+	public void setVolume(float volume)
+	{
+		instanceVolume = volume;
 	}
 	
 	public void stop()
 	{
-		this.audio.stop();
+		disposeSource();
 	}
 
+	public void updateVolume()
+	{
+		if (sourceId != 0)
+		{
+			// Individual Sound instances store their own requested gain. The global multiplier is applied here.
+			AL10.alSourcef(sourceId, AL10.AL_GAIN, clamp(instanceVolume * Sound.getSoundEffectVolume()));
+		}
+	}
 }
