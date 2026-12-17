@@ -100,7 +100,8 @@ public class SoundEffect
 
 	public void setVolume(float volume)
 	{
-		instanceVolume = volume;
+	    instanceVolume = clamp(volume);
+	    updateVolume();
 	}
 	
 	public void stop()

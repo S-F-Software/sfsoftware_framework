@@ -5,6 +5,8 @@ import java.nio.ByteBuffer;
 import org.lwjgl.openal.AL10;
 import org.lwjgl.system.MemoryUtil;
 
+import com.sevensoupcans.sfsoftware.util.audio.resources.PcmData;
+
 public final class SoundBuffer
 {
 	private final int bufferId;

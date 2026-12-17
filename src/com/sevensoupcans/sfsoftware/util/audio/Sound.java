@@ -17,6 +17,9 @@ import org.lwjgl.openal.ALC;
 import org.lwjgl.openal.ALC10;
 import org.lwjgl.openal.ALCCapabilities;
 
+import com.sevensoupcans.sfsoftware.util.audio.resources.AudioDecoder;
+import com.sevensoupcans.sfsoftware.util.audio.resources.OggStream;
+import com.sevensoupcans.sfsoftware.util.audio.resources.PcmData;
 import com.sevensoupcans.sfsoftware.util.resources.ClasspathHelper;
 import com.sevensoupcans.sfsoftware.util.resources.FileUtils;
 import com.sevensoupcans.sfsoftware.util.resources.ResourceUtils;
@@ -45,7 +48,10 @@ public final class Sound
 	private static float musicVolume = 1.0f;
 	private static float soundEffectVolume = 1.0f;
 
+	
+	private static OggStream musicStream;
 	private static float musicPitch = 1.0f;
+	
 	private static final Map<String, SoundBuffer> soundLib = new HashMap<String, SoundBuffer>();
 	private static final Map<String, OggResource> musicLib = new HashMap<String, OggResource>();
 
@@ -111,10 +117,7 @@ public final class Sound
 	private static String getResourceName(String file)
 	{
 		int extensionIndex = file.lastIndexOf('.');
-
-		return extensionIndex >= 0
-			? file.substring(0, extensionIndex)
-			: file;
+		return extensionIndex >= 0 ? file.substring(0, extensionIndex) : file;
 	}
 
 	public static SoundBuffer getSoundEffect(String soundName)
@@ -130,16 +133,11 @@ public final class Sound
 	public static void initialize()
 	{
 		if (initialized)
-		{
 			return;
-		}
 
 		device = ALC10.alcOpenDevice((java.nio.ByteBuffer) null);
-
 		if (device == 0L)
-		{
 			throw new IllegalStateException("Unable to open the default OpenAL audio device.");
-		}
 
 		try
 		{
@@ -173,8 +171,7 @@ public final class Sound
 
 	public static boolean isMusicPlaying()
 	{
-		// OGG streaming will be connected here when OggStream is added.
-		return false;
+		return musicStream != null && musicStream.isPlaying();
 	}
 
 	public static void loadAudio(Class<?> invokingClass)
@@ -194,30 +191,18 @@ public final class Sound
 	{
 		try
 		{
-			Arrays.stream(
-				FileUtils.getResourceListing(
-					audioResourcePath,
-					"ogg",
-					ClasspathHelper.getClasspath(invokingClass)
-				)
-			)
-			.filter(file -> file.toLowerCase().endsWith(".ogg"))
-			.forEach(file ->
-			{
-				String name = getResourceName(file);
-				String resourcePath = audioResourcePath + "/" + file;
-
-				musicLib.put(
-					name,
-					new OggResource(resourcePath, invokingClass)
-				);
-
-				if (verbose)
+			Arrays.stream(FileUtils.getResourceListing(audioResourcePath, "ogg", ClasspathHelper.getClasspath(invokingClass)))
+				.filter(file -> file.toLowerCase().endsWith(".ogg"))
+				.forEach(file ->
 				{
-					System.out.println(
-						"Registered music file '" + name + "'");
-				}
-			});
+					String name = getResourceName(file);
+					String resourcePath = audioResourcePath + "/" + file;
+	
+					musicLib.put(name, new OggResource(resourcePath, invokingClass));
+	
+					if (verbose)
+						System.out.println("Registered music file '" + name + "'");
+				});
 		}
 		catch (IOException | URISyntaxException e)
 		{
@@ -229,45 +214,30 @@ public final class Sound
 	{
 		try
 		{
-			Arrays.stream(
-				FileUtils.getResourceListing(
-					audioResourcePath,
-					"wav",
-					ClasspathHelper.getClasspath(invokingClass)
-				)
-			)
-			.filter(file -> file.toLowerCase().endsWith(".wav"))
-			.forEach(file ->
-			{
-				String name = getResourceName(file);
-				String resourcePath = audioResourcePath + "/" + file;
-
-				try (InputStream stream =
-					ResourceUtils.getResourceAsStream(
-						resourcePath,
-						invokingClass))
+			Arrays.stream(FileUtils.getResourceListing(audioResourcePath, "wav", ClasspathHelper.getClasspath(invokingClass)))
+				.filter(file -> file.toLowerCase().endsWith(".wav"))
+				.forEach(file ->
 				{
-					PcmData pcm = AudioDecoder.decodeWav(stream);
-
-					SoundBuffer buffer = new SoundBuffer(pcm);
-
-					SoundBuffer previous = soundLib.put(name, buffer);
-
-					if (previous != null)
+					String name = getResourceName(file);
+					String resourcePath = audioResourcePath + "/" + file;
+	
+					try (InputStream stream = ResourceUtils.getResourceAsStream(resourcePath, invokingClass))
 					{
-						previous.dispose();
+						PcmData pcm = AudioDecoder.decodeWav(stream);
+						SoundBuffer buffer = new SoundBuffer(pcm);
+						SoundBuffer previous = soundLib.put(name, buffer);
+	
+						if (previous != null)
+							previous.dispose();
+	
+						if (verbose)
+							System.out.println("Loaded sound '" + name + "'");
 					}
-
-					if (verbose)
+					catch (IOException | RuntimeException e)
 					{
-						System.out.println("Loaded sound '" + name + "'");
+						System.err.println("Failed to load sound file '" + name + "': " + e.getMessage());
 					}
-				}
-				catch (IOException | RuntimeException e)
-				{
-					System.err.println("Failed to load sound file '" + name + "': " + e.getMessage());
-				}
-			});
+				});
 		}
 		catch (IOException | URISyntaxException e)
 		{
@@ -287,15 +257,25 @@ public final class Sound
 
 	public static void playMusic(String songName, boolean loopSong)
 	{
-		if (!musicLib.containsKey(songName))
-		{
+		OggResource resource = musicLib.get(songName);
+		
+		if (resource == null)
 			return;
-		}
 
-		// TODO Start or replace the active OggStream.
-		// The OggStream implementation will own its OpenAL source,
-		// decoder, and queued buffers.
-		//System.err.println("OGG playback is not yet implemented: " + songName);
+		stopMusic();
+
+		try (InputStream stream = ResourceUtils.getResourceAsStream(resource.resourcePath, resource.invokingClass))
+		{
+			musicStream = new OggStream(stream, loopSong, musicVolume, musicPitch);
+
+			if (!musicStream.start())
+				stopMusic();
+		}
+		catch (IOException | RuntimeException e)
+		{
+			stopMusic();
+			System.err.println("Unable to play music '" + songName + "': " + e.getMessage());
+		}
 	}
 
 	public static String playMusic(String[] doNotPlayList)
@@ -342,14 +322,18 @@ public final class Sound
 	{
 		musicPitch = pitch;
 
-		// OggStream will receive this value when implemented.
+		if (musicStream != null)
+		{
+			musicStream.setPitch(pitch);
+		}
 	}
 
 	public static void setMusicVolume(float volume)
 	{
 		musicVolume = clamp(volume);
 
-		// OggStream will receive this value when implemented.
+		if (musicStream != null)
+			musicStream.setVolume(musicVolume);
 	}
 
 	public static void setSoundEffectVolume(float volume)
@@ -361,7 +345,11 @@ public final class Sound
 	
 	public static void stopMusic()
 	{
-		// OggStream will stop and release its source here.
+		if (musicStream != null)
+		{
+			musicStream.close();
+			musicStream = null;
+		}
 	}
 
 	public static void stopSoundEffects(String soundName)
@@ -384,7 +372,11 @@ public final class Sound
 				sound.disposeSource();
 		}
 
-		// OggStream.update() will be called here once streaming
-		// playback is implemented.
+		if (musicStream != null)
+		{
+			musicStream.update();
+			if (musicStream.isFinished())
+				stopMusic();
+		}
 	}
 }

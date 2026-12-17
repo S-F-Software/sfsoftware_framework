@@ -1,4 +1,4 @@
-package com.sevensoupcans.sfsoftware.util.audio;
+package com.sevensoupcans.sfsoftware.util.audio.resources;
 
 import java.util.HashMap;
 
@@ -8,8 +8,8 @@ public final class PcmData
 {
 	private enum Format
 	{
-		STEREO(2, AL10.AL_FORMAT_MONO16),
-		MONO(1, AL10.AL_FORMAT_STEREO16);
+		STEREO(2, AL10.AL_FORMAT_STEREO16),
+		MONO(1, AL10.AL_FORMAT_MONO16);
 		
 		final int channels;
 		final int openAlFormat;
