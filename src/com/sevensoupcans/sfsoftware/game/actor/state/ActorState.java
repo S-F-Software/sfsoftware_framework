@@ -7,6 +7,11 @@ public interface ActorState<T extends Actor>
 {
 	public void enterState(T actor);
 	public void exitState();
-	public boolean pollInput(InputDevice inputDevice); 
+
+	default boolean pollInput(InputDevice inputDevice) 
+	{
+		return false;
+	}
+	
 	public void update();
 }

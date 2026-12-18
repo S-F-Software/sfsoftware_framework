@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import org.lwjgl.opengl.Display;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
 
@@ -96,8 +95,8 @@ public class LightMap {
 		GL11.glPushMatrix();		
 		GL11.glMatrixMode(GL11.GL_PROJECTION);
 		GL11.glLoadIdentity();
-		GL11.glOrtho(0, Display.getWidth(), Display.getHeight(), 0, 1, -1);
-		GL11.glViewport(0, 0, Display.getWidth(), Display.getHeight());
+		GL11.glOrtho(0, Graphics.getDisplayWidth(), Graphics.getDisplayHeight(), 0, 1, -1);
+		GL11.glViewport(0, 0, Graphics.getDisplayWidth(), Graphics.getDisplayHeight());
 		GL11.glMatrixMode(GL11.GL_MODELVIEW);
 		GL11.glLoadIdentity();				
 		

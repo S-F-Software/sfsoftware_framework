@@ -22,7 +22,6 @@ import java.util.Map;
 
 import javax.imageio.ImageIO;
 
-import org.lwjgl.opengl.Display;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
 
@@ -349,8 +348,8 @@ public final class Texture
 		GL11.glPushMatrix();		
 		GL11.glMatrixMode(GL11.GL_PROJECTION);
 		GL11.glLoadIdentity();
-		GL11.glOrtho(0, Display.getWidth(), Display.getHeight(), 0, 1, -1);
-		GL11.glViewport(0, 0, Display.getWidth(), Display.getHeight());
+		GL11.glOrtho(0, Graphics.getDisplayWidth(), Graphics.getDisplayHeight(), 0, 1, -1);
+		GL11.glViewport(0, 0, Graphics.getDisplayWidth(), Graphics.getDisplayHeight());
 		GL11.glMatrixMode(GL11.GL_MODELVIEW);
 		GL11.glLoadIdentity();				
 		
@@ -448,13 +447,5 @@ public final class Texture
 		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, WIDTH, HEIGHT, 0, GL_RGBA, GL_UNSIGNED_BYTE, BufferUtils.createIntBuffer(INT_BUFFER_SRC));
 		glBindTexture(GL_TEXTURE_2D, 0);		
 	}
-	
-	@Deprecated
-	private void swapColor(final RGBA colorToReplace, final RGBA replacementColor)
-	{
-		RGBA[] colorsToReplace = { colorToReplace };
-		RGBA[] replacementColors = { replacementColor };
-		
-		swapColors(colorsToReplace, replacementColors);
-	}
+
 }

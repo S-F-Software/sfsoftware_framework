@@ -1,5 +1,7 @@
 package com.sevensoupcans.sfsoftware.util;
 
+import org.lwjgl.glfw.GLFW;
+
 import com.sevensoupcans.sfsoftware.game.Game;
 
 public final class Clock 
@@ -53,12 +55,12 @@ public final class Clock
 	
 	/**
 	 * Get the time in milliseconds
-	 * 
-	 * @return The system time in milliseconds
+	 *
+	 * @return The elapsed time in milliseconds
 	 */
-	public static long getTime() 
+	public static long getTime()
 	{
-	    return (org.lwjgl.Sys.getTime() * 1000) / org.lwjgl.Sys.getTimerResolution();
+	    return (long) (GLFW.glfwGetTime() * 1000);
 	}
 	
 	public static void update(final Game g) {

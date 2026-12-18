@@ -4,8 +4,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.util.Arrays;
 
-import org.lwjgl.input.Keyboard;
-
 import com.sevensoupcans.sfsoftware.game.Game;
 import com.sevensoupcans.sfsoftware.util.Clock;
 import com.sevensoupcans.sfsoftware.util.graphics.RGBA;
@@ -99,11 +97,11 @@ public class TextConsole implements GUIElement, UserInput
 			cursorY++;
 			pressed = true;
 		}
-		else if(Kboard.keyPressed(Keyboard.KEY_END)) 
+		else if(Kboard.keyPressed(Kboard.KEY_END)) 
 		{
 			cursorY = Math.max(0, getLineCount() - 15);
 		}
-		else if(Kboard.keyPressed(Keyboard.KEY_RETURN))
+		else if(Kboard.keyPressed(Kboard.KEY_RETURN))
 		{
 			// Execute a command based on the provided user input
 			System.out.println("> " + userInputField.toString());
@@ -112,7 +110,7 @@ public class TextConsole implements GUIElement, UserInput
 			// Discard the existing user input
 			userInputField = new StringBuffer();
 		}
-		else if(Kboard.keyPressed(Keyboard.KEY_BACK) && userInputField.length() > 0)
+		else if(Kboard.keyPressed(Kboard.KEY_BACKSPACE) && userInputField.length() > 0)
 		{
 			userInputField.deleteCharAt(userInputField.length() - 1);
 		}
@@ -136,15 +134,15 @@ public class TextConsole implements GUIElement, UserInput
 					userInputField.append(text);					
 				}
 			}
-			if(Kboard.keyPressed(Keyboard.KEY_SPACE))
+			if(Kboard.keyPressed(Kboard.KEY_SPACE))
 			{
 				userInputField.append(' ');					
 			}
-			else if(Kboard.keyPressed(Keyboard.KEY_SEMICOLON))
+			else if(Kboard.keyPressed(Kboard.KEY_SEMICOLON))
 			{
 				userInputField.append(';');
 			}
-			else if(Kboard.keyPressed(Keyboard.KEY_APOSTROPHE))
+			else if(Kboard.keyPressed(Kboard.KEY_APOSTROPHE))
 			{
 				userInputField.append('\'');
 			}
